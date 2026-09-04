@@ -9,8 +9,9 @@
     <div class="header-wrapper">
 
         <span class="uof-into-label">Questions</span>
+        <button type="button" class="questions-toggle" aria-expanded="false">Show Questions</button>
 
-        <div class="questions">
+        <div class="questions" hidden>
             <strong><ol>
                 <ul>
                     <li> 1. Does the prohibition of use of force apply to cyber operations?</li><br>
@@ -109,13 +110,6 @@
                 <a href="{% url 'uof_eu_states_to_eu' %}" class="vis-link">Read more →</a>
             </div>
 
-            <div class="vis-card">
-                <h3 class="vis-title">Use of Force and Sovereignty Comparison </h3>
-                <div class="vis-meta">Parallel Categories Diagram</div>
-                <p class="vis-desc">Comparison of question responses from issue areas Use of Force and Sovereignty.</p>
-                <a href="{% url 'uof_sov_parallel_categories' %}" class="vis-link">Read more →</a>
-            </div>
-
         </div>
     </div>
 </section>
@@ -162,6 +156,27 @@
         color: #444;
         text-transform: uppercase;
 
+    }
+
+    .questions-toggle {
+        font-family: 'Helvetica Neue', Arial, sans-serif;
+        background: #fff;
+        border: 2px solid #A41E35;
+        color: #A41E35;
+        font-size: 14px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.03em;
+        padding: 9px 20px;
+        border-radius: 999px;
+        cursor: pointer;
+        margin-bottom: 24px;
+        transition: background-color 0.2s ease, color 0.2s ease;
+    }
+
+    .questions-toggle:hover {
+        background-color: #A41E35;
+        color: #fff;
     }
 
     .questions {
@@ -270,4 +285,24 @@
         }
     }
 </style>
+
+<script>
+    (function () {
+        var toggleBtn = document.querySelector('.questions-toggle');
+        var questions = document.querySelector('.questions');
+
+        toggleBtn.addEventListener('click', function () {
+            var isHidden = questions.hasAttribute('hidden');
+            if (isHidden) {
+                questions.removeAttribute('hidden');
+                toggleBtn.textContent = 'Hide Questions';
+                toggleBtn.setAttribute('aria-expanded', 'true');
+            } else {
+                questions.setAttribute('hidden', '');
+                toggleBtn.textContent = 'Show Questions';
+                toggleBtn.setAttribute('aria-expanded', 'false');
+            }
+        });
+    })();
+</script>
 {% endblock content %}

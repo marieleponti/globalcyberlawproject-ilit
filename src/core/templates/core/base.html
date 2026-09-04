@@ -157,9 +157,11 @@
 
         .main-content {
             max-width: 1200px;
-            margin: 30px 10rem;
+            margin: 30px auto;
             padding: 0 20px;
             flex: 1;
+            width: 100%;
+            box-sizing: border-box;
         }
 
         .hero {
@@ -245,54 +247,26 @@
         }
     </style>
 </head>
-<script>
-document.addEventListener('DOMContentLoaded', function () {
-  document.querySelectorAll('.js-plotly-plot').forEach(function (plotDiv) {
-    plotDiv.on('plotly_click', function (data) {
-      const point = data.points[0];
-      const url = point.customdata && point.customdata[1];
-      if (url) {
-        window.open(url, '_blank', 'noopener');
-      }
-    });
-  });
-});
-</script>
-
-<style>
-.js-plotly-plot .sankey .link-container path {
-  cursor: pointer;
-}
-</style>
-
-</body>s
 <body>
 
 <nav class="nav-container">
     <div class="nav">
         <ul class="nav-menu">
             <li><a href="{% url 'home' %}">Home</a></li>
-            <li><a href="">About</a></li>
+            <li><a href="{% url 'about' %}">About</a></li>
             <li><a href="{% url 'methodology' %}">Methodology</a></li>
             <li class="dropdown">
                 <a href="">Issues</a>
                 <ul class="dropdown-menu">
-                    <li><a href="{% url 'use_of_force' %}">Use of Force</a></li>
                     <li><a href="{% url 'sovereignty' %}">Sovereignty</a></li>
                     <li><a href="{% url 'nonintervention' %}">Nonintervention</a></li>
-                    <li><a href="">Countermeasures</a></li>
-                </ul>
-            </li>
-            <li class="dropdown">
-                <a href="">Source Material</a>
-                <ul class="dropdown-menu">
-                    <li><a href="">Use of Force</a></li>
-                    <li><a href="">Sovereignty</a></li>
-                    <li><a href="">Nonintervention</a></li>
-                    <li><a href="">Countermeasures</a></li>
-                </ul>
-            </li>
+                    <li><a href="{% url 'use_of_force' %}">Use of Force</a></li>
+                    <li><a href="{% url 'selfdefense' %}">Self Defense</a></li>
 
+                </ul>
+            </li>
+            <li><a href="{% url 'source_docs' %}">Source Material</a></li>
+            <li><a href="{% url 'contact' %}">Contact</a></li>
             <li>
                 <form action="{% url 'logout' %}" method="post">
                     {% csrf_token %}
@@ -330,30 +304,30 @@ document.addEventListener('DOMContentLoaded', function () {
 
 <footer class="footer">
     <div class="footer-container">
-        <!--            <div class="footer-section">-->
-        <!--                <h3>Quick Links</h3>-->
-        <!--                <ul>-->
-        <!--                    <li><a href="#">Temple University</a></li>-->
-        <!--                    <li><a href="#">American University</a></li>-->
-        <!--                    <li><a href="#">Beasley School of Law</a></li>-->
-        <!--                    <li><a href="#">Washington School of Law</a></li>-->
-        <!--                    <li><a href="#">Calendar</a></li>-->
-        <!--                </ul>-->
-        <!--            </div>-->
-        <!--            <div class="footer-section">-->
-        <!--                <h3>Contact Us</h3>-->
-        <!--                <address>-->
-        <!--                    Institute for Law &amp; Innovation<br>-->
-        <!--                    1719 N. Broad Street<br>-->
-        <!--                    Philadelphia, PA 19122<br>-->
-        <!--                    Phone: (215) 204-0000<br>-->
-        <!--                    Email: info@ilit.temple.edu-->
-        <!--                </address>-->
-        <!--            </div>-->
-        <!--        </div>-->
         <div class="copyright">
             &copy; {% now "Y" %} Global Cyber Law Resource Project. All Rights Reserved.
         </div>
 </footer>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  document.querySelectorAll('.js-plotly-plot').forEach(function (plotDiv) {
+    plotDiv.on('plotly_click', function (data) {
+      const point = data.points[0];
+      const url = point.customdata && point.customdata[2];
+      if (url) {
+        window.open(url, '_blank', 'noopener');
+      }
+    });
+  });
+});
+</script>
+
+<style>
+.js-plotly-plot .sankey .link-container path {
+  cursor: pointer;
+}
+</style>
+
 </body>
 </html>

@@ -4,14 +4,14 @@ from django.conf import settings
 
 def load_uof_data():
     """Carga los datos de Use of Force"""
-    uof_data = settings.BASE_DIR / 'data' / 'uof-mar2026.csv'
+    uof_data = settings.BASE_DIR / 'data' / 'uof-aug2026.csv'
     df = pd.read_csv(uof_data)
     df = df.rename(columns={'ISO': 'iso'})
     return df
 
 def load_uof_citations_data():
     """Carga los datos de Use of Force"""
-    uof_data = settings.BASE_DIR / 'data' / 'uof_citations-feb2026.csv'
+    uof_data = settings.BASE_DIR / 'data' / 'uof_citations_extracted-aug2026.csv'
     df = pd.read_csv(uof_data)
     df = df.rename(columns={'ISO': 'iso'})
     return df
@@ -26,29 +26,43 @@ def load_uof_transposed_data():
 
 def load_sovereignty_data():
     """Carga los datos de Sovereignty"""
-    sovereignty_data = settings.BASE_DIR / 'data' / 'sovereignty-mar2026.csv'
+    sovereignty_data = settings.BASE_DIR / 'data' / 'sovereignty-aug2026.csv'
     df = pd.read_csv(sovereignty_data)
     df = df.rename(columns={'ISO': 'iso'})
     return df
 
 def load_sovereignty_citations_data():
     """Carga los datos de Sovereignty"""
-    sovereignty_citations_data = settings.BASE_DIR / 'data' / 'sovereignty_citations-feb2026.csv'
+    sovereignty_citations_data = settings.BASE_DIR / 'data' / 'sovereignty_citations_extracted-july2026.csv'
     df = pd.read_csv(sovereignty_citations_data)
     df = df.rename(columns={'ISO': 'iso'})
     return df
 
 def load_nonintervention_data():
-    """Carga los datos de Sovereignty"""
-    sovereignty_data = settings.BASE_DIR / 'data' / 'nonintervention-mar2026.csv'
+    """Carga los datos de Nonintervention"""
+    sovereignty_data = settings.BASE_DIR / 'data' / 'nonintervention-aug2026.csv'
     df = pd.read_csv(sovereignty_data)
     df = df.rename(columns={'ISO': 'iso'})
     return df
 
 def load_nonintervention_citations_data():
     """Carga los datos de Sovereignty"""
-    sovereignty_data = settings.BASE_DIR / 'data' / 'nonintervention_citations-feb2026.csv'
+    sovereignty_data = settings.BASE_DIR / 'data' / 'nonintervention_citations_extracted-aug2026.csv'
     df = pd.read_csv(sovereignty_data)
+    df = df.rename(columns={'ISO': 'iso'})
+    return df
+
+def load_selfdefense_data():
+    """Carga los datos de Self defense"""
+    selfdefense_data = settings.BASE_DIR / 'data' / 'selfdefense-aug2026.csv'
+    df = pd.read_csv(selfdefense_data)
+    df = df.rename(columns={'ISO': 'iso'})
+    return df
+
+def load_selfdefense_citations_data():
+    """Carga los datos de Self defense"""
+    selfdefense_citations_data = settings.BASE_DIR / 'data' / 'selfdefense_citations_extracted-aug2026.csv'
+    df = pd.read_csv(selfdefense_citations_data)
     df = df.rename(columns={'ISO': 'iso'})
     return df
 

@@ -53,12 +53,29 @@ def create_sankey_data(df_long):
             .groupby([origin_state, 'Answer'])
             .agg(
                 value=('iso', 'size'),
-                citation=('Citation', lambda x: wrap_text('; '.join(x.unique()), 60))
+                citation=('Citation', lambda x: wrap_text('; '.join(x.unique()), 60)),
+                pincite=('Pincite_Text', lambda x: wrap_text('; '.join(x.unique()), 60)),
+                url=('Source_URL', lambda x: next((u for u in x if u), ""))
             )
             .reset_index()
         )
 
-        df_grouped.columns = ['source', 'target', 'value', 'citation']
+        df_grouped.columns = ['source', 'target', 'value', 'citation', 'pincite', 'url']
+
+        # Only show each label when there's real content -- keeps the
+        # tooltip clean instead of showing empty/placeholder labels.
+        def format_citation(c):
+            if c and c != 'No citation available':
+                return f"<br><br><b>Citation:</b><br>{c}"
+            return ""
+
+        def format_pincite(p):
+            if p and p != 'No source available':
+                return f"<br><br><b>Source:</b><br>{p}"
+            return ""
+
+        df_grouped['citation_display'] = df_grouped['citation'].apply(format_citation)
+        df_grouped['pincite_display'] = df_grouped['pincite'].apply(format_pincite)
 
         unique_labels = pd.unique(
             df_grouped[['source', 'target']].values.ravel('K')
@@ -79,11 +96,11 @@ def create_sankey_data(df_long):
             'target': df_grouped['target'].map(mapping_dict),
             'value': df_grouped['value'],
             'color': 'rgba(150,150,150,0.3)',
-            'customdata': df_grouped['citation'],
+            'customdata': df_grouped[['citation_display', 'pincite_display', 'url']].values,
             'hovertemplate': (
-                '<b>%{source.label} → %{target.label}</b><br><br>'
-                '<b>Responses:</b> %{value}<br><br>'
-                '<b>Citation:</b><br>%{customdata}'
+                '<b>%{source.label} → %{target.label}</b>'
+                '%{customdata[0]}'
+                '%{customdata[1]}'
                 '<extra></extra>'
             )
         }
@@ -123,18 +140,28 @@ def prepare_merged_dataframe(df_main, df_citations):
     df_long['Question_clean'] = df_long['Question'].apply(clean_question)
     df_citations['Question_clean'] = df_citations['Question'].apply(clean_question)
 
-    # Normalizar texto por seguridad
-    df_long['Answer'] = df_long['Answer'].str.strip().str.lower()
-    df_citations['Answer'] = df_citations['Answer'].str.strip().str.lower()
+    # Normalize answer text -- strip trailing punctuation too, since some
+    # citation rows have "Yes." (with period) while the main CSV has "Yes"
+    # (without), which would otherwise break the merge for that row.
+    df_long['Answer'] = df_long['Answer'].astype(str).str.strip().str.lower().str.rstrip('.')
+    df_citations['Answer'] = df_citations['Answer'].astype(str).str.strip().str.lower().str.rstrip('.')
+
+    # Force 'iso' to string type on both sides -- avoids a dtype mismatch
+    # (object vs float64) when df_citations['iso'] has empty/NaN cells,
+    # e.g. while it's still being filled in manually.
+    df_long['iso'] = df_long['iso'].astype(str)
+    df_citations['iso'] = df_citations['iso'].astype(str)
 
     # Merge por ISO + Question + Answer
     df_long = df_long.merge(
-        df_citations[['iso', 'Question_clean', 'Answer', 'Citation']],
+        df_citations[['iso', 'Question_clean', 'Answer', 'Citation', 'Pincite_Text', 'Source_URL']],
         on=['iso', 'Question_clean', 'Answer'],
         how='left'
     )
 
     df_long['Citation'] = df_long['Citation'].fillna("No citation available")
+    df_long['Pincite_Text'] = df_long['Pincite_Text'].fillna("No source available")
+    df_long['Source_URL'] = df_long['Source_URL'].fillna("")
 
     return df_long
 
@@ -197,16 +224,26 @@ def create_issue_demscore_sankey_data(df_issue, df_dem, df_citations, target_col
     # 🔹 Limpieza global de citas
     # ==============================
     df_citations = df_citations.copy()
-    df_citations['Answer'] = df_citations['Answer'].astype(str).str.strip().str.lower()
+    df_citations['Answer'] = df_citations['Answer'].astype(str).str.strip().str.lower().str.rstrip('.')
     df_citations['Question_clean'] = df_citations['Question'].apply(clean_question)
 
-    # Agrupar para evitar duplicaciones y NaN
+    # Force 'iso' to string on both sides -- avoids the same object/float64
+    # dtype mismatch we hit on the regular Sankey, in case citations 'iso'
+    # still has empty cells.
+    df_citations['iso'] = df_citations['iso'].astype(str)
+
     df_citations = (
         df_citations
         .groupby(['iso', 'Question_clean', 'Answer'], as_index=False)
-        .agg({'Citation': lambda x: '; '.join(
-            sorted(set(str(i) for i in x if pd.notna(i)))
-        )})
+        .agg({
+            'Citation': lambda x: '; '.join(
+                sorted(set(str(i) for i in x if pd.notna(i)))
+            ),
+            'Pincite_Text': lambda x: '; '.join(
+                sorted(set(str(i) for i in x if pd.notna(i)))
+            ),
+            'Source_URL': lambda x: next((u for u in x if pd.notna(u) and u), "")
+        })
     )
 
     # ==============================
@@ -219,14 +256,15 @@ def create_issue_demscore_sankey_data(df_issue, df_dem, df_citations, target_col
             continue
 
         # Normalizar respuestas
-        merged_df[question] = merged_df[question].astype(str).str.strip().str.lower()
+        merged_df[question] = merged_df[question].astype(str).str.strip().str.lower().str.rstrip('.')
 
         # 🔹 Una fila por país
         merged_df = merged_df.drop_duplicates(subset=['iso'])
 
         # 🔹 Merge con citas
         question_clean = clean_question(question)
-        citations_filtered = df_citations[df_citations['Question_clean'] == question_clean][['iso','Answer','Citation']]
+        citations_filtered = df_citations[df_citations['Question_clean'] == question_clean][
+            ['iso', 'Answer', 'Citation', 'Pincite_Text', 'Source_URL']]
 
         merged_df = merged_df.merge(
             citations_filtered,
@@ -234,7 +272,11 @@ def create_issue_demscore_sankey_data(df_issue, df_dem, df_citations, target_col
             right_on=['iso', 'Answer'],
             how='left'
         )
+
         merged_df['Citation'] = merged_df['Citation'].fillna("No citation available")
+        merged_df['Pincite_Text'] = merged_df['Pincite_Text'].fillna("No source available")
+        merged_df['Source_URL'] = merged_df['Source_URL'].fillna("")
+        merged_df['iso'] = merged_df['iso'].astype(str)
 
         # ==============================
         # 🔹 Crear bins democracia
@@ -270,10 +312,14 @@ def create_issue_demscore_sankey_data(df_issue, df_dem, df_citations, target_col
             merged_df
             .groupby(['iso', 'score_range'])
             .agg(
-                count=('iso','size'),
+                count=('iso', 'size'),
                 citation=('Citation', lambda x: wrap_text(
                     '; '.join(sorted(set(str(i) for i in x if pd.notna(i)))), 60
-                ))
+                )),
+                pincite=('Pincite_Text', lambda x: wrap_text(
+                    '; '.join(sorted(set(str(i) for i in x if pd.notna(i)))), 60
+                )),
+                url=('Source_URL', lambda x: next((u for u in x if u), ""))
             )
             .reset_index()
         )
@@ -284,7 +330,16 @@ def create_issue_demscore_sankey_data(df_issue, df_dem, df_citations, target_col
                 'target': node_indices[row['score_range']],
                 'value': row['count']
             })
-            customdata.append(row['citation'])
+            # Only show each label when there's real content.
+            if row['citation'] and row['citation'] != 'No citation available':
+                citation_display = f"<br><br><b>Citation:</b><br>{row['citation']}"
+            else:
+                citation_display = ""
+            if row['pincite'] and row['pincite'] != 'No source available':
+                pincite_display = f"<br><br><b>Source:</b><br>{row['pincite']}"
+            else:
+                pincite_display = ""
+            customdata.append([citation_display, pincite_display, row['url']])
 
         # ==============================
         # 🔹 Stage 2: score_range → response (solo valores)
@@ -302,7 +357,7 @@ def create_issue_demscore_sankey_data(df_issue, df_dem, df_citations, target_col
                 'target': node_indices[row[question]],
                 'value': row['count']
             })
-            customdata.append("")  # sin citas
+            customdata.append(["", "", ""])  # no citation for this stage
 
         # ==============================
         # 🔹 Crear la figura Sankey
@@ -325,9 +380,9 @@ def create_issue_demscore_sankey_data(df_issue, df_dem, df_citations, target_col
                 color='rgba(150,150,150,0.3)',
                 customdata=customdata,
                 hovertemplate=(
-                    '<b>%{source.label} → %{target.label}</b><br><br>'
-                    '<b>Count:</b> %{value}<br><br>'
-                    '<b>Citation:</b><br>%{customdata}'
+                    '<b>%{source.label} → %{target.label}</b>'
+                    '%{customdata[0]}'
+                    '%{customdata[1]}'
                     '<extra></extra>'
                 )
             ),
@@ -345,13 +400,22 @@ def create_issue_demscore_sankey_data(df_issue, df_dem, df_citations, target_col
     return sankey_figs
 
 
+def truncate_label(text, max_length=80):
+    """Shortens a question for display in the dropdown button, so very
+    long questions (e.g. Self Defense) don't force the dropdown box wider
+    than the chart area and get visually clipped."""
+    if len(text) <= max_length:
+        return text
+    return text[:max_length].rstrip() + "..."
+
+
 def create_sankey_dropdown_menu(target_columns):
     """Crea el menú desplegable para los Sankeys"""
     return {
         'buttons': [
             {
                 'args': [{'visible': [j == i for j in range(len(target_columns))]}],
-                'label': target,
+                'label': truncate_label(target),
                 'method': 'update'
             } for i, target in enumerate(target_columns)
         ],
@@ -498,23 +562,36 @@ def create_uof_art51_nato_sankey(df_force, df_nato):
     return fig
 
 
+QUESTION_PREFIX_PATTERN = re.compile(
+    r'^\s*(?:'
+    r'\(\d+(?:\.\d+)*\)'
+    r'|\d+[a-zA-Z]\)'
+    r'|\d+[a-zA-Z]\.'
+    r'|\d+(?:\.\d+)*\.'
+    r'|\d+(?:\.\d+)*\)'
+    r'|\d+(?:\.\d+)*(?=\()'
+    r'|\([a-zA-Z]\)'
+    r'|[a-zA-Z]\)'
+    r'|[a-zA-Z]\.(?=\s|$)'
+    r'|\([ivxlcdmIVXLCDM]+\))'
+    r'\s*'
+)
+
+
 def clean_question(text):
-    """
-    Limpia prefijos
-    """
     if pd.isna(text):
         return text
-    # 1️⃣ eliminar número inicial (incluye 1.1, 2.3.4, etc.)
-    text = re.sub(r'^\s*\d+(?:\.\d+)*\s*', '', text)
-    # 2️⃣ eliminar todos los bloques tipo (algo) al inicio
-    text = re.sub(r'^(\s*\([^)]+\))+', '', text)
-    # 3️⃣ eliminar puntuación residual al inicio
+    text = text.strip()
+    text = re.sub(r'\s+', ' ', text)
+    prev = None
+    while prev != text:
+        prev = text
+        text = QUESTION_PREFIX_PATTERN.sub('', text, count=1)
     text = re.sub(r'^\s*[\.\:\-\–]+\s*', '', text)
+    text = text.rstrip('?. ')
     text = text.strip().lower()
-    # 4️⃣ capitalizar primera letra
     if text:
         text = text[0].upper() + text[1:]
-
     return text
 
 import textwrap

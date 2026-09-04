@@ -1,9 +1,10 @@
 import plotly.graph_objects as go
 import plotly.offline as opy
 from nat_state_vis_app import settings
-from django.shortcuts import render
+from django.shortcuts import render, redirect
 from core.utils.data_loader import load_uof_data, load_sovereignty_data, load_sovereignty_citations_data, \
-    load_democracy_data, get_questions, load_uof_citations_data, load_nonintervention_citations_data
+    load_democracy_data, get_questions, load_uof_citations_data, load_nonintervention_citations_data, \
+    load_selfdefense_data, load_selfdefense_citations_data
 from core.utils.sankey_utils import create_sankey_figure, create_issue_demscore_sankey_figure
 from core.utils.scatter_utils import create_uof_scatter_figure, create_by_state_scatter_figure
 from core.utils.html_utils import generate_sankey_html, generate_plot_html, generate_error_html
@@ -18,6 +19,9 @@ from core.utils.data_loader import load_nonintervention_data
 # from core.utils.state_comparison_utils import create_state_comparison_table
 from core.utils.data_loader import load_uof_transposed_data
 from core.utils.members_comparison_utils import create_eu_non_members_comparison_table
+from django.contrib import messages
+from django.core.mail import EmailMessage
+from core.forms import ContactForm, TOPIC_CHOICES
 
 
 # Create your views here.
@@ -27,9 +31,14 @@ def home(request):
 def methodology(request):
     return render(request, 'core/methodology.html')
 
+def about(request):
+    return render(request, 'core/about.html')
+
+def source_docs(request):
+    return render(request, 'core/source_docs.html')
+
 def use_of_force(request):
     return render(request, 'core/uof.html')
-
 
 def sovereignty(request):
     return render(request, 'core/sovereignty.html')
@@ -37,6 +46,8 @@ def sovereignty(request):
 def nonintervention(request):
     return render(request, 'core/nonintervention.html')
 
+def selfdefense(request):
+    return render(request, 'core/selfdefense.html')
 
 def uof_sankey(request):
     try:
@@ -254,3 +265,53 @@ def sovereignty_by_state_scatter(request):
         return render(request, 'core/sov_by_state_scatter.html', {
             'sov_by_state_scatter': generate_error_html(str(e))
         })
+
+def selfdefense_sankey(request):
+    try:
+        df = load_selfdefense_data()
+        df_citations = load_selfdefense_citations_data()
+        fig = create_sankey_figure(df, df_citations, title="STATE RESPONSES ON SELF DEFENSE")
+        sankey_html = generate_sankey_html(fig)
+        return render(request, 'core/selfdefense_sankey.html', {'selfdefense_sankey': sankey_html})
+    except Exception as e:
+        return render(request, 'core/selfdefense_sankey.html', {
+            'selfdefense_sankey': generate_error_html(str(e))
+        })
+
+
+def contact(request):
+    if request.method == 'POST':
+        form = ContactForm(request.POST)
+        if form.is_valid():
+            name = form.cleaned_data['name']
+            email = form.cleaned_data['email']
+            topic = form.cleaned_data['topic']
+            message = form.cleaned_data['message']
+            topic_display = dict(TOPIC_CHOICES).get(topic, topic)
+
+            subject = f"[GCRP Contact Form] {topic_display} — {name}"
+            body = (
+                f"Name: {name}\n"
+                f"Email: {email}\n"
+                f"Topic: {topic_display}\n\n"
+                f"Message:\n{message}"
+            )
+
+            try:
+                email_msg = EmailMessage(
+                    subject=subject,
+                    body=body,
+                    from_email=settings.DEFAULT_FROM_EMAIL,
+                    to=[settings.CONTACT_RECIPIENT_EMAIL],
+                    reply_to=[email],
+                )
+                email_msg.send(fail_silently=False)
+                messages.success(request, "Thanks for reaching out — we've received your message and will respond soon.")
+                return redirect('contact')
+            except Exception as e:
+                print(f"EMAIL ERROR: {e}")
+                messages.error(request, "Something went wrong sending your message. Please try again later or email us directly.")
+    else:
+        form = ContactForm()
+
+    return render(request, 'core/contact.html', {'form': form})

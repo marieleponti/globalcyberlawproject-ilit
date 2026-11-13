@@ -28,21 +28,18 @@ SECRET_KEY = os.environ.get("SECRET_KEY")
 DEBUG = os.environ.get("DEBUG", "False") == "True"
 
 # SECURITY SETTINGS
-RENDER_HOST = os.environ.get("RENDER_EXTERNAL_HOSTNAME")
 if DEBUG:
-    ALLOWED_HOSTS = ['127.0.0.1', 'localhost', '0.0.0.0']
+    ALLOWED_HOSTS = ['127.0.0.1', 'localhost', '0.0.0.0',  '142.93.95.52']
 else:
-    ALLOWED_HOSTS = [RENDER_HOST]
+    ALLOWED_HOSTS = ['142.93.95.52']
     SECURE_SSL_REDIRECT = True
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
 
-print(f"[DEBUG] RENDER_HOST detected as: {RENDER_HOST!r}")
-
 SECURE_BROWSER_XSS_FILTER = True
 SECURE_CONTENT_TYPE_NOSNIFF = True
 X_FRAME_OPTIONS = "DENY"
-CSRF_TRUSTED_ORIGINS = [f'https://{RENDER_HOST}']
+CSRF_TRUSTED_ORIGINS = ['142.93.95.52']
 
 SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 
@@ -66,11 +63,19 @@ MIDDLEWARE = [
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
-    'core.middleware.LoginRequiredMiddleware',
+    # commenting out Login Required to make site public
+    # 'core.middleware.LoginRequiredMiddleware',
     'whitenoise.middleware.WhiteNoiseMiddleware'
 ]
 
 ROOT_URLCONF = 'nat_state_vis_app.urls'
+
+VISUALIZATIONS_READY = {
+    'use_of_force': False,     # oculto -> "Under Construction"
+    'sovereignty': True,
+    'nonintervention': True,
+    'self_defense': False,     # oculto -> "Under Construction"
+}
 
 TEMPLATES = [
     {
@@ -149,6 +154,9 @@ USE_TZ = True
 
 STATIC_URL = '/static/'
 STATIC_ROOT = BASE_DIR / "staticfiles"
+STATICFILES_DIRS = [
+    BASE_DIR / "static",
+]
 STATICFILES_STORAGE = "whitenoise.storage.CompressedManifestStaticFilesStorage"
 # Default primary key field type
 # https://docs.djangoproject.com/en/4.0/ref/settings/#default-auto-field
@@ -182,6 +190,5 @@ DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", EMAIL_HOST_USER)
 CONTACT_RECIPIENT_EMAIL = os.environ.get("CONTACT_RECIPIENT_EMAIL", EMAIL_HOST_USER)
 EMAIL_TIMEOUT = 10
 
-#To allow contact form submission on Render
-CSRF_TRUSTED_ORIGINS = ['https://globalcyberlaw.onrender.com']
+#To allow contact form submission
 SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')

@@ -142,15 +142,47 @@
 <section class="uof-vis-section">
     <div class="container">
         <h2 class="section-title">Visualizations</h2>
+
+        {% if vis_ready.self_defense %}
         <div class="vis-grid">
-            <!-- Vis 1 -->
             <div class="vis-card">
                 <h3 class="vis-title">Self Defense</h3>
                 <div class="vis-meta">Sankey Diagram</div>
                 <p class="vis-desc">The states and their responses to all questions in the issue area.</p>
-                <a href="{% url 'selfdefense_sankey' %}" class="vis-link">Read more →</a>
+                <a href="{% url 'selfdefense_sankey' %}" class="vis-link">See more →</a>
             </div>
+            <div class="vis-card">
+                <h3 class="vis-title">Self Defense and Democracy Index Score</h3>
+                <div class="vis-meta">Sankey Diagram</div>
+                <p class="vis-desc">Relationship democracy index score -> self defense responses.</p>
+                <a href="{% url 'selfdefense_demscore_sankey' %}" class="vis-link">See more →</a>
+            </div>
+            <div class="vis-card">
+                <h3 class="vis-title">Self defense: EU States to EU Comparison</h3>
+                <div class="vis-meta">Table</div>
+                <p class="vis-desc">Comparison of how the EU responses compare to its member states</p>
+                <a href="{% url 'selfdefense_eu_states_to_eu' %}" class="vis-link">See more →</a>
+            </div>
+              <div class="vis-card">
+                <h3 class="vis-title">Self defense: EU States to NON-EU Comparison</h3>
+                <div class="vis-meta">Table</div>
+                <p class="vis-desc">Comparison of how the EU responses compare to non-member states</p>
+                <a href="{% url 'selfdefense_non_eu_states_to_eu' %}" class="vis-link">See more →</a>
+            </div>
+             <div class="vis-card">
+                <h3 class="vis-title">Self defense: By Country</h3>
+                <div class="vis-meta">Scatter Plot</div>
+                <p class="vis-desc">Country profile for issue area.</p>
+                <a href="{% url 'selfdefense_by_state_scatter' %}" class="vis-link">See more →</a>
+            </div>
+
         </div>
+        {% else %}
+        <div class="vis-under-construction">
+            <p>Visualizations for this issue area are under construction. Check back soon.</p>
+        </div>
+        {% endif %}
+
     </div>
 </section>
 <style>
@@ -251,6 +283,21 @@
         display: grid;
         grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
         gap: 30px;
+    }
+    .vis-under-construction {
+        background-color: #fff;
+        border: 2px dashed #ddd;
+        border-radius: 6px;
+        padding: 50px 30px;
+        text-align: center;
+    }
+    .vis-under-construction p {
+        margin: 0;
+        font-size: 16px;
+        font-weight: 600;
+        color: #888;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
     }
     .vis-card {
         background: white;

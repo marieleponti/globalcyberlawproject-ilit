@@ -1,5 +1,3 @@
-import plotly.graph_objects as go
-import plotly.offline as opy
 from nat_state_vis_app import settings
 from django.shortcuts import render, redirect
 from core.utils.data_loader import load_uof_data, load_sovereignty_data, load_sovereignty_citations_data, \
@@ -12,17 +10,16 @@ from core.utils.parallel_categories_utils import create_parallel_categories_figu
 from core.utils.data_loader import load_membership_data
 from core.utils.members_comparison_utils import create_eu_comparison_table
 from core.utils.sunburst_utils import create_uofq8_sunburst_figure
-from core.utils.data_loader import load_nato_data
 from core.utils.sankey_utils import create_uof_art51_nato_sankey
 from core.utils.html_utils import generate_sunburst_html
 from core.utils.data_loader import load_nonintervention_data
-# from core.utils.state_comparison_utils import create_state_comparison_table
-from core.utils.data_loader import load_uof_transposed_data
 from core.utils.members_comparison_utils import create_eu_non_members_comparison_table
 from django.contrib import messages
 from django.core.mail import EmailMessage
 from core.forms import ContactForm, TOPIC_CHOICES
-
+from core.utils.data_loader import load_nato_data
+from core.utils.choropleth_utils import create_statements_choropleth_figure
+from core.utils.data_loader import load_statements_by_year_data
 
 # Create your views here.
 def home(request):
@@ -49,6 +46,7 @@ def nonintervention(request):
 def selfdefense(request):
     return render(request, 'core/selfdefense.html')
 
+# /************************* USE OF FORCE ***************************/
 def uof_sankey(request):
     try:
         df = load_uof_data()
@@ -81,8 +79,9 @@ def uof_demscore_sankey(request):
 def uof_scatter(request):
     try:
         df = load_uof_data()
+        df_citations = load_uof_citations_data()
         preguntas = get_questions(df)
-        fig = create_uof_scatter_figure(df, preguntas)
+        fig = create_uof_scatter_figure(df, preguntas, df_citations)
         plot_div = fig.to_html(full_html=False, config={'responsive': True})
         return render(request, 'core/uof_scatter.html', {'uof_scatter': plot_div})
     except Exception as e:
@@ -93,10 +92,11 @@ def uof_scatter(request):
 
 def uof_by_state_scatter(request):
     try:
-        df_uof = load_uof_data()
+        df_uof = load_sovereignty_data()
+        df_citations = load_sovereignty_citations_data()
         preguntas_uof = get_questions(df_uof)
         estados = df_uof['State'].unique()
-        fig = create_by_state_scatter_figure(df_uof, preguntas_uof, estados)
+        fig = create_by_state_scatter_figure(df_uof, preguntas_uof, estados, df_citations)
         plot_div = fig.to_html(full_html=False, config={'responsive': True})
         return render(request, 'core/uof_by_state_scatter.html', {
             'uof_by_state_scatter': plot_div,
@@ -108,7 +108,49 @@ def uof_by_state_scatter(request):
             'uof_by_state_scatter': generate_error_html(str(e))
         })
 
+def eu_comparison_uof_view(request):
+    # Cargar datos
+    df_uof = load_uof_data()
+    df_membresia = load_membership_data()
+    df_citations = load_uof_citations_data()
+    questions_uof = get_questions(df_uof)
 
+    # Crear la tabla (ya viene como HTML listo, no necesita opy.plot)
+    tabla_html = create_eu_comparison_table(df_uof, questions_uof, df_membresia, df_citations)
+
+    return render(request, 'core/uof_eu_members.html', {
+        'uof_eu_members_table': tabla_html})
+
+def uof_q8_nato_sankey(request):
+    try:
+        df_uof = load_uof_data()
+        df_nato = load_nato_data()
+        fig = create_uof_art51_nato_sankey(df_uof, df_nato)
+        sankey_html = generate_plot_html(fig)
+        return render(request, 'core/uof_q8_nato_sankey.html', {
+            'uof_q8_sankey': sankey_html
+        })
+    except Exception as e:
+        return render(request, 'core/uof_q8_nato_sankey.html', {
+            'uof_q8_sankey': generate_error_html(str(e))
+        })
+
+def uof_q8_sunburst(request):
+    try:
+        df_force = load_uof_data()
+        df_nato = load_nato_data()
+        fig = create_uofq8_sunburst_figure(df_force, df_nato)  # sin column_index, tu función no lo acepta
+        sunburst_html = generate_sunburst_html(fig)
+        return render(request, 'core/uof_q8_sunburst.html', {
+            'uof_q8_sunburst': sunburst_html
+        })
+    except Exception as e:
+        return render(request, 'core/uof_q8_sunburst.html', {
+            'uof_q8_sunburst': generate_error_html(str(e))
+        })
+# /************************* END USE OF FORCE ***************************/
+
+# /************************* SOVEREIGNTY ***************************/
 def uof_sov_parallel_categories(request):
     try:
         df_uof = load_uof_data()
@@ -126,71 +168,28 @@ def uof_sov_parallel_categories(request):
         })
 
 
-def eu_comparison_uof_view(request):
-    # Cargar datos
-    df_uof = load_uof_data()
-    df_membresia = load_membership_data()
-    questions_uof = get_questions(df_uof)
-
-    # Crear la tabla
-    tabla_fig = create_eu_comparison_table(df_uof, questions_uof, df_membresia)
-    tabla_fig = opy.plot(tabla_fig, output_type='div', include_plotlyjs=False)
-
-    return render(request, 'core/uof_eu_members.html', {
-        'uof_eu_members_table': tabla_fig})
-
 def eu_comparison_sov_view(request):
     # Cargar datos
     df_sov = load_sovereignty_data()
     df_membresia = load_membership_data()
+    df_citations = load_sovereignty_citations_data()
     questions_sov = get_questions(df_sov)
 
-    # Crear la tabla
-    tabla_fig = create_eu_comparison_table(df_sov, questions_sov, df_membresia)
-    tabla_fig = opy.plot(tabla_fig, output_type='div', include_plotlyjs=False)
+    tabla_html = create_eu_comparison_table(df_sov, questions_sov, df_membresia, df_citations)
 
     return render(request, 'core/sov_eu_members.html', {
-        'sov_eu_members_table': tabla_fig})
+        'sov_eu_members_table': tabla_html})
 
 def eu_non_eu_comparison_sov_view(request):
-    # Cargar datos
     df_sov = load_sovereignty_data()
     df_membresia = load_membership_data()
+    df_citations = load_sovereignty_citations_data()
     questions_sov = get_questions(df_sov)
 
-    # Crear la tabla
-    tabla_fig = create_eu_non_members_comparison_table(df_sov, questions_sov, df_membresia)
-    tabla_fig = opy.plot(tabla_fig, output_type='div', include_plotlyjs=False)
+    tabla_html = create_eu_non_members_comparison_table(df_sov, questions_sov, df_membresia, df_citations)
 
     return render(request, 'core/sov_eu_non_eu_members.html', {
-        'sov_eu_non_eu_members_table': tabla_fig})
-
-def state_comparison_view(request):
-    # Cargar datos
-    df_uof = load_uof_transposed_data()
-    questions_uof = get_questions(df_uof)
-    # Crear la tabla
-    tabla_fig = create_state_comparison_table(df_uof, questions_uof)
-    tabla_fig = opy.plot(tabla_fig, output_type='div', include_plotlyjs=False)
-
-    return render(request, 'core/uof_state_comparison.html', {
-        'uof_state_comparison': tabla_fig})
-
-
-def uof_q8_nato_sankey(request):
-    try:
-        df_uof = load_uof_data()
-        df_nato = load_nato_data()
-        fig = create_uof_art51_nato_sankey(df_uof, df_nato)
-        sankey_html = generate_plot_html(fig)
-        return render(request, 'core/uof_q8_nato_sankey.html', {
-            'uof_q8_sankey': sankey_html
-        })
-    except Exception as e:
-        return render(request, 'core/uof_q8_nato_sankey.html', {
-            'uof_q8_sankey': generate_error_html(str(e))
-        })
-
+        'sov_eu_non_eu_members_table': tabla_html})
 
 def sovereignty_sankey(request):
     try:
@@ -219,6 +218,28 @@ def sov_demscore_sankey(request):
             'sov_demscore_sankey': generate_error_html(str(e))
         })
 
+def sovereignty_by_state_scatter(request):
+    try:
+        df_sov = load_sovereignty_data()
+        df_citations = load_sovereignty_citations_data()
+        preguntas_sov = get_questions(df_sov)
+        estados = df_sov['State'].unique()
+        fig = create_by_state_scatter_figure(df_sov, preguntas_sov, estados, df_citations)
+        plot_div = fig.to_html(full_html=False, config={'responsive': True})
+        return render(request, 'core/sov_by_state_scatter.html', {
+            'sov_by_state_scatter': plot_div,
+            'states_count': len(estados),
+            'questions_count': len(preguntas_sov)
+        })
+    except Exception as e:
+        return render(request, 'core/sov_by_state_scatter.html', {
+            'sov_by_state_scatter': generate_error_html(str(e))
+        })
+# /************************* END SOVEREIGNTY ***************************/
+
+
+
+# /************************* NONINTERVENTION ***************************/
 
 def nonintervention_sankey(request):
     try:
@@ -235,10 +256,10 @@ def nonintervention_sankey(request):
 
 def nonintervention_demscore_sankey(request):
     try:
-        df_uof = load_nonintervention_data()
+        df_nonint = load_nonintervention_data()
         df_dem = load_democracy_data()
         df_citations = load_nonintervention_citations_data()
-        fig = create_issue_demscore_sankey_figure(df_uof, df_dem, df_citations)
+        fig = create_issue_demscore_sankey_figure(df_nonint, df_dem, df_citations)
         sankey_html = generate_plot_html(fig)
         return render(request, 'core/nonint_demscore_sankey.html', {
             'nonint_demscore_sankey': sankey_html
@@ -248,23 +269,50 @@ def nonintervention_demscore_sankey(request):
             'nonint_demscore_sankey': generate_error_html(str(e))
         })
 
-
-def sovereignty_by_state_scatter(request):
+def nonint_by_state_scatter(request):
     try:
-        df_sov = load_sovereignty_data()
-        preguntas_sov = get_questions(df_sov)
-        estados = df_sov['State'].unique()
-        fig = create_by_state_scatter_figure(df_sov, preguntas_sov, estados)
+        df_nonint = load_nonintervention_data()
+        df_citations = load_nonintervention_citations_data()
+        preguntas_uof = get_questions(df_nonint)
+        estados = df_nonint['State'].unique()
+        fig = create_by_state_scatter_figure(df_nonint, preguntas_uof, estados, df_citations)
         plot_div = fig.to_html(full_html=False, config={'responsive': True})
-        return render(request, 'core/sov_by_state_scatter.html', {
-            'sov_by_state_scatter': plot_div,
+        return render(request, 'core/nonint_by_state_scatter.html', {
+            'nonint_by_state_scatter': plot_div,
             'states_count': len(estados),
-            'questions_count': len(preguntas_sov)
+            'questions_count': len(preguntas_uof)
         })
     except Exception as e:
-        return render(request, 'core/sov_by_state_scatter.html', {
-            'sov_by_state_scatter': generate_error_html(str(e))
+        return render(request, 'core/nonint_by_state_scatter.html', {
+            'nonint_by_state_scatter': generate_error_html(str(e))
         })
+
+def eu_comparison_nonint_view(request):
+    df_nonint = load_nonintervention_data()
+    df_membresia = load_membership_data()
+    df_citations = load_nonintervention_citations_data()
+    questions = get_questions(df_nonint)
+
+    tabla_html = create_eu_comparison_table(df_nonint, questions, df_membresia, df_citations)
+
+    return render(request, 'core/nonint_eu_members.html', {
+        'nonint_eu_members_table': tabla_html})
+
+def eu_non_eu_comparison_nonint_view(request):
+    df_nonint = load_nonintervention_data()
+    df_membresia = load_membership_data()
+    df_citations = load_nonintervention_citations_data()
+    questions = get_questions(df_nonint)
+
+    tabla_html = create_eu_comparison_table(df_nonint, questions, df_membresia, df_citations)
+
+    return render(request, 'core/nonint_eu_non_eu_members.html', {
+        'nonint_eu_non_eu_members_table': tabla_html})
+
+# /************************* END NONINTERVENTION ***************************/
+
+
+# /************************* SELF DEFENSE ***************************/
 
 def selfdefense_sankey(request):
     try:
@@ -278,6 +326,74 @@ def selfdefense_sankey(request):
             'selfdefense_sankey': generate_error_html(str(e))
         })
 
+def selfdefense_demscore_sankey(request):
+    try:
+        df = load_selfdefense_data()
+        df_dem = load_democracy_data()
+        df_citations = load_selfdefense_citations_data()
+        fig = create_issue_demscore_sankey_figure(df, df_dem, df_citations)
+        sankey_html = generate_plot_html(fig)
+        return render(request, 'core/selfdefense_demscore_sankey.html', {
+            'selfdefense_demscore_sankey': sankey_html
+        })
+    except Exception as e:
+        return render(request, 'core/selfdefense_demscore_sankey.html', {
+            'selfdefense_demscore_sankey': generate_error_html(str(e))
+        })
+
+def eu_comparison_selfdefense_view(request):
+    df_selfdefense = load_selfdefense_data()
+    df_membresia = load_membership_data()
+    df_citations = load_selfdefense_citations_data()
+    questions_selfdefense = get_questions(df_selfdefense)
+
+    tabla_html = create_eu_comparison_table(df_selfdefense, questions_selfdefense, df_membresia, df_citations)
+
+    return render(request, 'core/selfdefense_eu_members.html', {
+        'selfdefense_eu_members_table': tabla_html})
+
+def eu_non_eu_comparison_selfdefense_view(request):
+    df_selfdefense = load_selfdefense_data()
+    df_membresia = load_membership_data()
+    df_citations = load_selfdefense_citations_data()
+    questions_selfdefense = get_questions(df_selfdefense)
+
+    tabla_html = create_eu_comparison_table(df_selfdefense, questions_selfdefense, df_membresia, df_citations)
+
+    return render(request, 'core/selfdefense_eu_non_eu_members.html', {
+        'selfdefense_eu_non_eu_members_table': tabla_html})
+
+def selfdefense_by_state_scatter(request):
+    try:
+        df_sd = load_sovereignty_data()
+        df_citations = load_sovereignty_citations_data()
+        preguntas_uof = get_questions(df_sd)
+        estados = df_sd['State'].unique()
+        fig = create_by_state_scatter_figure(df_sd, preguntas_uof, estados, df_citations)
+        plot_div = fig.to_html(full_html=False, config={'responsive': True})
+        return render(request, 'core/selfdefense_by_state_scatter.html', {
+            'selfdefense_by_state_scatter': plot_div,
+            'states_count': len(estados),
+            'questions_count': len(preguntas_uof)
+        })
+    except Exception as e:
+        return render(request, 'core/selfdefense_by_state_scatter.html', {
+            'selfdefense_by_state_scatter': generate_error_html(str(e))
+        })
+# /************************* END SELF DEFENSE ***************************/
+
+def statements_choropleth(request):
+    try:
+        df = load_statements_by_year_data()
+        fig = create_statements_choropleth_figure(df)
+        choropleth_html = generate_plot_html(fig, responsive=False)
+        return render(request, 'core/statements_choropleth.html', {
+            'statements_choropleth': choropleth_html
+        })
+    except Exception as e:
+        return render(request, 'core/statements_choropleth.html', {
+            'statements_choropleth': generate_error_html(str(e))
+        })
 
 def contact(request):
     if request.method == 'POST':

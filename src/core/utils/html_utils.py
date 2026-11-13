@@ -21,11 +21,12 @@ def generate_sankey_html(fig):
     """
 
 
-def generate_plot_html(fig):
-    """Genera HTML con estilos para gráficos generales"""
+def generate_plot_html(fig, responsive=True):
+    config = {'responsive': True, 'displayModeBar': True} if responsive else {'displayModeBar': True}
+
     plot_html = fig.to_html(
         full_html=False,
-        config={'responsive': True, 'displayModeBar': True},
+        config=config,
         include_plotlyjs='cdn'
     )
 
@@ -44,8 +45,12 @@ def generate_plot_html(fig):
     """
 
 def generate_sunburst_html(fig):
-    """Convierte una figura de Plotly a HTML"""
-    return fig.to_html(include_plotlyjs='cdn', full_html=False)
+    """Genera el HTML embebible para figuras de tipo sunburst (px.sunburst)."""
+    return fig.to_html(
+        full_html=False,
+        config={'responsive': True},
+        include_plotlyjs='cdn'
+    )
 
 
 def generate_error_html(error_message):

@@ -1,9 +1,9 @@
 {% extends 'core/base.html' %}
 {% block content %}
 <div class="container">
-    <script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
     <h1>SOVEREIGNTY — EU and EU Member States' Responses</h1>
-
+    <p>Use this table to compare the EU bloc with individual state positions across our four coding categories (Y, N, Ambiguous, Silent).
+        Hover over the responses to see the sources of different perspectives.</p>
     <!-- Color Legend -->
     <div style="display: flex; gap: 24px; align-items: center; margin: 16px 0 20px 0; flex-wrap: wrap;">
         <strong style="font-size: 14px;">Legend:</strong>
@@ -25,7 +25,7 @@
         </span>
     </div>
 
-    <div class="chart-container" style="width: 100%; height: 1450px;">
+    <div class="chart-container" style="width: 100%; height: auto;">
         {% if sov_eu_members_table %}
         {{ sov_eu_members_table|safe }}
         {% else %}
@@ -33,4 +33,13 @@
         {% endif %}
     </div>
 </div>
+<style>
+    /* This page needs more horizontal width for the comparison table,
+       while staying centered on the page */
+    .main-content {
+        max-width: 95vw;
+        margin-left: auto;
+        margin-right: auto;
+    }
+</style>
 {% endblock %}

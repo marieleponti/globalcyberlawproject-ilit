@@ -80,6 +80,25 @@ server {
         default_type "text/plain";
     }
 
+    # Links written when WordPress itself was the public site point files at
+    # this domain (https://everywhereborder.org/wp-content/uploads/...). Those
+    # files are served by the WordPress host now; without this redirect the
+    # Vue app's catch-all route answers with an empty page and images break.
+    # A plain prefix (not ^~) keeps the scanner-probe regexes in force here.
+    location /wp-content/uploads/ {
+        return 301 https://${EB_WP_DOMAIN}$request_uri;
+    }
+
+    # Old WordPress permalinks that are still linked from the briefs and blog
+    # posts. They became /featured-research/<slug> and /blog/<slug>.
+    location ~ ^/(border-externalization-in-americas|human-impacts-brief|biometrics-mx-ca)/?$ {
+        return 301 https://${EB_FRONTEND_DOMAIN}/featured-research/$1;
+    }
+
+    location ~ ^/(sheinbaum-oculta-que-el-gobierno-mexicano-recaba-y-comparte-datos-biometricos-de-personas-migrantes-con-ee-uu-desde-2017)/?$ {
+        return 301 https://${EB_FRONTEND_DOMAIN}/blog/$1;
+    }
+
     location / {
         limit_req zone=eb_general_limit burst=100 nodelay;
         # No URI after the variable: nginx forwards the original request URI.

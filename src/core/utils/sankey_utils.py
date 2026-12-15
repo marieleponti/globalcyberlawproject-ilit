@@ -86,18 +86,48 @@ def create_sankey_data(df_long):
         df_grouped['citation_display'] = df_grouped['citation'].apply(format_citation)
         df_grouped['pincite_display'] = df_grouped['pincite'].apply(format_pincite)
 
-        unique_labels = pd.unique(
-            df_grouped[['source', 'target']].values.ravel('K')
+        # Fixed node order: answers in ANSWER_ORDER on the right, and states
+        # on the left grouped by their answer (A-Z inside each group), so
+        # streams never cross. If a state has more than one answer for the
+        # same question, it is grouped under the first one in ANSWER_ORDER.
+        answers = sorted(df_grouped['target'].unique(), key=answer_rank)
+        state_group = (
+            df_grouped
+            .assign(_rank=df_grouped['target'].map(answer_rank))
+            .groupby('source')['_rank']
+            .min()
         )
+        states = sorted(state_group.index, key=lambda s: (state_group[s], s))
+
+        unique_labels = states + answers
 
         mapping_dict = {k: v for v, k in enumerate(unique_labels)}
 
+        # Plotly stacks the streams entering/leaving a node in the order the
+        # links are listed, so the links must follow the node order too.
+        df_grouped = (
+            df_grouped
+            .assign(_s=df_grouped['source'].map(mapping_dict),
+                    _t=df_grouped['target'].map(mapping_dict))
+            .sort_values(['_s', '_t'])
+            .drop(columns=['_s', '_t'])
+            .reset_index(drop=True)
+        )
+
+        state_sizes = df_grouped.groupby('source')['value'].sum()
+        answer_sizes = df_grouped.groupby('target')['value'].sum()
+        x_left, x_right = column_x_positions(2)
+
         node_config = {
-            'pad': 30,
+            # 500 px = figure height (700) minus top/bottom margins.
+            'pad': node_pad(max(len(states), len(answers)), 500),
             'thickness': 15,
             'line': {'color': 'black', 'width': 0.5},
             'label': unique_labels,
-            'color': '#1f77b4'
+            'color': '#1f77b4',
+            'x': [x_left] * len(states) + [x_right] * len(answers),
+            'y': (column_y_positions([state_sizes[s] for s in states])
+                  + column_y_positions([answer_sizes[a] for a in answers])),
         }
 
         link_config = {
@@ -116,7 +146,9 @@ def create_sankey_data(df_long):
 
         sankey_traces.append(
             go.Sankey(
-                arrangement="perpendicular",
+                # "snap" keeps the order given by node x/y and only nudges
+                # nodes apart if they would overlap.
+                arrangement="snap",
                 node=node_config,
                 link=link_config,
                 visible=(i == 0)
@@ -124,6 +156,62 @@ def create_sankey_data(df_long):
         )
 
     return sankey_traces, target_columns
+
+# ---------------------------------------------------------------------------
+# Node ordering
+# answer_rank, column_y_positions, node_pad, column_x_positions added to avoid
+# crossing of streams for responses, addressing team's request to have <yes>,
+# <no>, ...etc grouped together for plots.
+# ---------------------------------------------------------------------------
+
+# Top-to-bottom order of answers (lowercase, as normalized in the data).
+# Answers not listed here go after these, alphabetically.
+ANSWER_ORDER = ["yes", "no", "ambiguous", "silent"]
+
+def answer_rank(answer):
+    """Sort key that puts answers in ANSWER_ORDER, then the rest A-Z."""
+    a = str(answer).strip().lower()
+    if a in ANSWER_ORDER:
+        return (ANSWER_ORDER.index(a), a)
+    return (len(ANSWER_ORDER), a)
+
+
+def column_y_positions(sizes, gap_share=0.15):
+    """Vertical centers (0-1) for the nodes of one column, stacked top to
+    bottom in the given order, each one as tall as its share of the flow.
+
+    Plotly reads node.y as the node's center and rejects exactly 0 or 1,
+    so values are kept inside (0.001, 0.999)."""
+    n = len(sizes)
+    if n == 0:
+        return []
+    if n == 1:
+        return [0.5]
+    total = float(sum(sizes)) or 1.0
+    usable = 0.98 - gap_share
+    gap = gap_share / (n - 1)
+    y = 0.01
+    centers = []
+    for s in sizes:
+        h = usable * s / total
+        centers.append(min(max(y + h / 2, 0.001), 0.999))
+        y += h + gap
+    return centers
+
+
+def node_pad(max_nodes_in_column, plot_height_px, max_pad=30):
+    """Gap in pixels between nodes. With fixed positions Plotly enforces the
+    full pad, so a long column (one node per state) would overflow the chart;
+    shrink the pad so the tallest column always fits."""
+    fit = int(plot_height_px * 0.6 / max(max_nodes_in_column, 1))
+    return max(1, min(max_pad, fit))
+
+
+def column_x_positions(n_columns):
+    """Horizontal position (0-1) of each column, evenly spaced."""
+    if n_columns == 1:
+        return [0.5]
+    return [0.001 + i * (0.998 / (n_columns - 1)) for i in range(n_columns)]
 
 
 def prepare_merged_dataframe(df_main, df_citations):
@@ -304,12 +392,44 @@ def create_issue_demscore_sankey_data(df_issue, df_dem, df_citations, target_col
         # ==============================
         # 🔹 Construcción de nodos
         # ==============================
-        countries = merged_df['iso'].unique().tolist()
-        ranges = sorted(merged_df['score_range'].dropna().unique().tolist())
-        responses = merged_df[question].unique().tolist()
+        # ranges -> lowest to highest schore (bin order above)
+        # responses -> ANSWER_ORDER
+        # countries -> grouped by range, then by response, then a-z
+        # Country -> range streams never cross; range -> response stream
+        # only cross where states in a range actually answered differently
+
+        present_ranges = set(merged_df['score_range'].dropna().astype(str))
+        ranges = [l for l in labels if l in present_ranges]
+        responses = sorted(merged_df[question].unique().tolist(), key=answer_rank)
+
+        country_key = (
+            merged_df
+            .dropna(subset=['score_range'])
+            .assign(
+                _range=lambda d: d['score_range'].astype(str).map(ranges.index),
+                _resp=lambda d: d[question].map(answer_rank),
+            )
+            .groupby('iso')[['_range', '_resp']]
+            .min()
+        )
+        countries = sorted(
+            country_key.index,
+            key=lambda c: (country_key.at[c, '_range'], country_key.at[c, '_resp'], c)
+        )
 
         nodes = countries + ranges + responses
         node_indices = {node: idx for idx, node in enumerate(nodes)}
+
+        country_sizes = merged_df.groupby('iso').size()
+        range_sizes = merged_df.groupby(merged_df['score_range'].astype(str)).size()
+        response_sizes = merged_df.groupby(question).size()
+        x_countries, x_ranges, x_responses = column_x_positions(3)
+        node_x = ([x_countries] * len(countries)
+                  + [x_ranges] * len(ranges)
+                  + [x_responses] * len(responses))
+        node_y = (column_y_positions([country_sizes[c] for c in countries])
+                  + column_y_positions([range_sizes[r] for r in ranges])
+                  + column_y_positions([response_sizes[r] for r in responses]))
 
         links = []
         customdata = []
@@ -331,6 +451,12 @@ def create_issue_demscore_sankey_data(df_issue, df_dem, df_citations, target_col
                 url=('Source_URL', lambda x: next((u for u in x if u), ""))
             )
             .reset_index()
+        )
+        # Links must follow the node order (see create_sankey_data).
+        stage1_counts['score_range'] = stage1_counts['score_range'].astype(str)
+        stage1_counts = stage1_counts.sort_values(
+            by=['iso', 'score_range'],
+            key=lambda col: col.map(node_indices)
         )
 
         for _, row in stage1_counts.iterrows():
@@ -356,8 +482,13 @@ def create_issue_demscore_sankey_data(df_issue, df_dem, df_citations, target_col
         stage2_counts = (
             merged_df
             .groupby(['score_range', question], observed=True)
-            .agg(count=('iso','size'))
+            .agg(count=('iso', 'size'))
             .reset_index()
+        )
+        stage2_counts['score_range'] = stage2_counts['score_range'].astype(str)
+        stage2_counts = stage2_counts.sort_values(
+            by=['score_range', question],
+            key=lambda col: col.map(node_indices)
         )
 
         for _, row in stage2_counts.iterrows():
@@ -372,12 +503,15 @@ def create_issue_demscore_sankey_data(df_issue, df_dem, df_citations, target_col
         # 🔹 Crear la figura Sankey
         # ==============================
         fig = go.Sankey(
-            arrangement="perpendicular",
+            arrangement="snap",
             node=dict(
-                pad=25,
+                # 600 px = figure height (800) minus top/bottom margins.
+                pad=node_pad(len(countries), 600, max_pad=25),
                 thickness=20,
                 line=dict(color='black', width=0.5),
                 label=nodes,
+                x=node_x,
+                y=node_y,
                 color=['#1f77b4'] * len(countries) +
                       ['#ff7f0e'] * len(ranges) +
                       ['#2ca02c'] * len(responses)

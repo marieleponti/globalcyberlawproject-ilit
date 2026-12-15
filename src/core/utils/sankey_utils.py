@@ -103,6 +103,13 @@ def create_sankey_data(df_long):
 
         mapping_dict = {k: v for v, k in enumerate(unique_labels)}
 
+        # Labels shown on the chart: answers carry the number of states that
+        # gave them, e.g. "Yes (25)". mapping_dict keeps using the raw names.
+        states_per_answer = df_grouped.groupby('target')['source'].nunique()
+        display_labels = states + [
+            answer_label(a, states_per_answer[a]) for a in answers
+        ]
+
         # Plotly stacks the streams entering/leaving a node in the order the
         # links are listed, so the links must follow the node order too.
         df_grouped = (
@@ -123,7 +130,7 @@ def create_sankey_data(df_long):
             'pad': node_pad(max(len(states), len(answers)), 500),
             'thickness': 15,
             'line': {'color': 'black', 'width': 0.5},
-            'label': unique_labels,
+            'label': display_labels,
             'color': '#1f77b4',
             'x': [x_left] * len(states) + [x_right] * len(answers),
             'y': (column_y_positions([state_sizes[s] for s in states])
@@ -213,6 +220,9 @@ def column_x_positions(n_columns):
         return [0.5]
     return [0.001 + i * (0.998 / (n_columns - 1)) for i in range(n_columns)]
 
+def answer_label(answer, n_states):
+    """Answer node label with its state count, e.g. "Yes (25)"."""
+    return f"{str(answer).capitalize()} ({n_states})"
 
 def prepare_merged_dataframe(df_main, df_citations):
 
@@ -509,7 +519,11 @@ def create_issue_demscore_sankey_data(df_issue, df_dem, df_citations, target_col
                 pad=node_pad(len(countries), 600, max_pad=25),
                 thickness=20,
                 line=dict(color='black', width=0.5),
-                label=nodes,
+                # Responses show their country count, e.g. "Yes (25)".
+                label=(countries + ranges + [
+                    answer_label(r, merged_df.loc[merged_df[question] == r, 'iso'].nunique())
+                    for r in responses
+                ]),
                 x=node_x,
                 y=node_y,
                 color=['#1f77b4'] * len(countries) +

@@ -92,8 +92,8 @@ def uof_scatter(request):
 
 def uof_by_state_scatter(request):
     try:
-        df_uof = load_sovereignty_data()
-        df_citations = load_sovereignty_citations_data()
+        df_uof = load_uof_data()
+        df_citations = load_u()
         preguntas_uof = get_questions(df_uof)
         estados = df_uof['State'].unique()
         fig = create_by_state_scatter_figure(df_uof, preguntas_uof, estados, df_citations)
@@ -304,7 +304,7 @@ def eu_non_eu_comparison_nonint_view(request):
     df_citations = load_nonintervention_citations_data()
     questions = get_questions(df_nonint)
 
-    tabla_html = create_eu_comparison_table(df_nonint, questions, df_membresia, df_citations)
+    tabla_html = create_eu_non_members_comparison_table(df_nonint, questions, df_membresia, df_citations)
 
     return render(request, 'core/nonint_eu_non_eu_members.html', {
         'nonint_eu_non_eu_members_table': tabla_html})
@@ -358,15 +358,15 @@ def eu_non_eu_comparison_selfdefense_view(request):
     df_citations = load_selfdefense_citations_data()
     questions_selfdefense = get_questions(df_selfdefense)
 
-    tabla_html = create_eu_comparison_table(df_selfdefense, questions_selfdefense, df_membresia, df_citations)
+    tabla_html = create_eu_non_members_comparison_table(df_selfdefense, questions_selfdefense, df_membresia, df_citations)
 
     return render(request, 'core/selfdefense_eu_non_eu_members.html', {
         'selfdefense_eu_non_eu_members_table': tabla_html})
 
 def selfdefense_by_state_scatter(request):
     try:
-        df_sd = load_sovereignty_data()
-        df_citations = load_sovereignty_citations_data()
+        df_sd = load_selfdefense_data()
+        df_citations = load_selfdefense_citations_data()
         preguntas_uof = get_questions(df_sd)
         estados = df_sd['State'].unique()
         fig = create_by_state_scatter_figure(df_sd, preguntas_uof, estados, df_citations)

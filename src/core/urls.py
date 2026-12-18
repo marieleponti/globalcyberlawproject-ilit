@@ -1,5 +1,6 @@
 from django.urls import path
 from . import views
+from core import downloads_views
 
 urlpatterns = [
     path('', views.home, name='home'),
@@ -35,4 +36,8 @@ urlpatterns = [
     path('selfdefense-sankey', views.selfdefense_sankey, name='selfdefense_sankey'),
     path('statements-choropleth/', views.statements_choropleth, name='statements_choropleth'),
     path('contact', views.contact, name='contact'),
+    path('downloads', downloads_views.downloads_page, name='downloads'),
+    path('downloads/all', downloads_views.download_all_csvs, name='download_all_csvs'),
+    path('downloads/<slug:key>', downloads_views.download_csv, name='download_csv'),
+
 ]

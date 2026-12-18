@@ -200,6 +200,8 @@ TEMPLATES = [
                 # Supplies the Umami tag settings; renders nothing unless
                 # UMAMI_SCRIPT_URL and UMAMI_WEBSITE_ID are set.
                 'core.context_processors.analytics',
+                # Enable csv downloads
+                "core.context_processors.data_downloads",
             ],
         },
     },
@@ -381,3 +383,4 @@ LOGGING = {
         },
     },
 }
+ENABLE_CSV_DOWNLOADS = env_bool("ENABLE_CSV_DOWNLOADS", False)

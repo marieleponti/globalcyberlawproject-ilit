@@ -507,6 +507,9 @@
                 </ul>
             </li>
             <li><a href="{% url 'source_docs' %}">Source Material</a></li>
+            {% if csv_downloads_enabled %}
+            <li><a href="{% url 'downloads' %}">Data</a></li>
+            {% endif %}
             <li><a href="{% url 'contact' %}">Contact</a></li>
             <li><a href=""></a></li>
         </ul>
@@ -532,6 +535,17 @@
     {% block content %}
 
     {% endblock %}
+
+        {% if data_files %}
+    <section class="data-downloads">
+        <h3>Download the data behind this visualization</h3>
+        <ul>
+            {% for f in data_files %}
+            <li><a class="data-download-btn" href="{% url 'download_csv' f.key %}" download>{{ f.name }}</a></li>
+            {% endfor %}
+        </ul>
+    </section>
+    {% endif %}
 </main>
 
 <footer class="footer">
@@ -663,6 +677,15 @@ document.addEventListener('DOMContentLoaded', function () {
 .js-plotly-plot .sankey .link-container path {
   cursor: pointer;
 }
+
+        @media (max-width: 480px) {
+            .scroll-top-btn { ... }
+        }
+
+        /* "Download data" buttons */
+        .data-downloads { ... }
+        ...
+    </style>
 </style>
 
 </body>

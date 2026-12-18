@@ -1,0 +1,19 @@
+{% extends "core/base.html" %}
+
+{% block title %}Download the data | Global Cyber Law Project{% endblock %}
+
+{% block content %}
+<h1>Download the data</h1>
+<p>The datasets behind the visualizations, as CSV files.</p>
+
+{% if files %}
+  <p><a class="data-download-btn" href="{% url 'download_all_csvs' %}" download>Download all (ZIP)</a></p>
+  <ul>
+    {% for f in files %}
+      <li><a href="{% url 'download_csv' f.key %}" download>{{ f.name }}</a></li>
+    {% endfor %}
+  </ul>
+{% else %}
+  <p>No datasets are available right now.</p>
+{% endif %}
+{% endblock %}
